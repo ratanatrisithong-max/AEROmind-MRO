@@ -11,7 +11,7 @@ from typing import Any
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from dotenv import load_dotenv, set_key
+from dotenv import load_dotenv
 
 import database
 from rag_engine import (
@@ -126,6 +126,15 @@ CUSTOM_CSS = """
     border-radius: 6px;
     margin-top: 0.75rem;
 }
+.ai-engine-badge-ok {
+    background-color: rgba(22, 163, 74, 0.14);
+    border: 1px solid rgba(22, 163, 74, 0.45);
+    color: #15803d;
+    padding: 0.45rem 0.75rem;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.88rem;
+}
 </style>
 """
 
@@ -146,20 +155,16 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def load_default_api_key() -> tuple[str, str]:
-    """Load GEMINI_API_KEY from Streamlit Cloud secrets first, then fall back to .env / env vars."""
+def load_server_api_key() -> str:
+    """Load GEMINI_API_KEY strictly server-side from Streamlit Secrets first, then .env / env vars."""
     try:
         secret_key = str(st.secrets["GEMINI_API_KEY"]).strip()
         if secret_key:
-            return secret_key, "Streamlit Secrets"
+            return secret_key
     except Exception:
         pass
 
-    env_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if env_key:
-        return env_key, ".env"
-
-    return "", ""
+    return os.getenv("GEMINI_API_KEY", "").strip()
 
 
 def calculate_mel_expiry_utc(
@@ -327,46 +332,19 @@ def render_source_excerpts(sources: list[dict[str, Any]], label: str = "View Sou
                 st.divider()
 
 
-def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -> str:
-    """Render sidebar configuration with .env persistence + manual override and return active API key."""
+def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any], api_key: str) -> None:
+    """Render sidebar with read-only AI Engine status badge, scope, and local knowledge base controls."""
     with st.sidebar:
         st.title("✈️ AeroMind MRO")
         st.caption("Initial Prototype • Line Maintenance Decision Support")
-        st.divider()
 
-        st.subheader("API Configuration")
-        default_key, key_source = load_default_api_key()
-        if "gemini_api_key_input" not in st.session_state:
-            st.session_state["gemini_api_key_input"] = default_key
-
-        api_key = st.text_input(
-            "Gemini API Key",
-            key="gemini_api_key_input",
-            type="password",
-            placeholder="AIza...",
-            help=(
-                f"Auto-loaded from Streamlit Secrets or local .env (override anytime). "
-                f"Uses {EMBEDDING_MODEL} & {GENERATION_MODEL} with automatic model fallback."
-            ),
-        )
-        cleaned_key = api_key.strip()
-        if cleaned_key:
-            if default_key and cleaned_key == default_key:
-                st.success(f"Loaded from {key_source} (override allowed)", icon="✅")
-            else:
-                st.success("Gemini API Key active (manual override)", icon="✅")
-                if st.button("💾 Save Key to .env", width="stretch"):
-                    try:
-                        if not ENV_FILE_PATH.exists():
-                            ENV_FILE_PATH.write_text("", encoding="utf-8")
-                        set_key(str(ENV_FILE_PATH), "GEMINI_API_KEY", cleaned_key)
-                        os.environ["GEMINI_API_KEY"] = cleaned_key
-                        st.success("Saved GEMINI_API_KEY to local `.env`.")
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"Could not write `.env`: {exc}")
+        if api_key:
+            st.markdown(
+                '<div class="ai-engine-badge-ok">🟢 AI Engine: Connected</div>',
+                unsafe_allow_html=True,
+            )
         else:
-            st.warning("Configure `GEMINI_API_KEY` in Streamlit Secrets, `.env`, or enter it above.", icon="🔑")
+            st.error("🔴 AI Engine: Key missing in server config")
 
         st.divider()
         st.subheader("Aircraft & System Scope")
@@ -401,12 +379,12 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
             width="stretch",
             help="Index built-in A320 AMM/FIM & MEL sample excerpts so all Quick-Fill demos work without local PDFs.",
         ):
-            if not cleaned_key:
-                st.error("Configure your Gemini API Key above before loading sample A320 data.")
+            if not api_key:
+                st.error("🔴 AI Engine: Key missing in server config. Set `GEMINI_API_KEY` in Streamlit Secrets or `.env`.")
             else:
                 with st.spinner("Embedding built-in A320 AMM/FIM & MEL demo excerpts..."):
                     try:
-                        demo_stats = engine.ingest_sample_demo_data(api_key=cleaned_key)
+                        demo_stats = engine.ingest_sample_demo_data(api_key=api_key)
                         st.success(
                             f"Loaded {demo_stats['total_chunks']} demo chunks "
                             f"({demo_stats['amm_fim_chunks']} AMM/FIM, {demo_stats['mel_chunks']} MEL) "
@@ -429,8 +407,6 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
                 st.rerun()
         else:
             st.info("No manuals indexed yet. Click **⚡ Load Sample A320 Data** or upload PDFs in Tab 1 / Tab 2.")
-
-    return cleaned_key
 
 
 def render_tab_troubleshooting(
@@ -472,7 +448,7 @@ def render_tab_troubleshooting(
 
         if process_btn and uploaded_files:
             if not api_key:
-                st.error("Please enter your Gemini API Key in the sidebar before indexing PDFs.")
+                st.error("🔴 AI Engine: Key missing in server config. Set `GEMINI_API_KEY` in Streamlit Secrets or `.env`.")
             else:
                 progress = st.progress(0.0, text="Extracting and embedding PDF chunks...")
                 status_box = st.empty()
@@ -611,7 +587,7 @@ def render_tab_troubleshooting(
 
         with st.chat_message("assistant"):
             if not api_key:
-                err_msg = "Gemini API Key is missing. Please set `GEMINI_API_KEY` in `.env` or enter it in the sidebar."
+                err_msg = "🔴 AI Engine: Key missing in server config. Set `GEMINI_API_KEY` in Streamlit Secrets or `.env`."
                 st.error(err_msg)
                 st.session_state["troubleshooting_messages"].append(
                     {
@@ -814,7 +790,7 @@ def render_tab_mel_checker(
 
         if mel_index_btn and mel_files:
             if not api_key:
-                st.error("Please enter your Gemini API Key in the sidebar before indexing MEL PDFs.")
+                st.error("🔴 AI Engine: Key missing in server config. Set `GEMINI_API_KEY` in Streamlit Secrets or `.env`.")
             else:
                 progress = st.progress(0.0, text="Indexing MEL PDF(s)...")
                 status_box = st.empty()
@@ -918,7 +894,7 @@ def render_tab_mel_checker(
         if not inop_component.strip():
             st.error("Please enter an inoperative ATA 32 component.")
         elif not api_key:
-            st.error("Please enter your Gemini API Key in the sidebar to run MEL analysis.")
+            st.error("🔴 AI Engine: Key missing in server config. Set `GEMINI_API_KEY` in Streamlit Secrets or `.env`.")
         else:
             with st.spinner("Evaluating MEL dispatch relief, repair category, and (M)/(O) procedures..."):
                 try:
@@ -1171,9 +1147,10 @@ def main() -> None:
     database.init_db()
     aircraft_status = database.get_aircraft_status()
     engine = get_rag_engine()
+    api_key = load_server_api_key()
 
     render_safety_banner()
-    api_key = render_sidebar(engine, aircraft_status)
+    render_sidebar(engine, aircraft_status, api_key)
 
     st.title("AeroMind MRO — Initial Prototype")
     render_aircraft_status_banner(aircraft_status)
