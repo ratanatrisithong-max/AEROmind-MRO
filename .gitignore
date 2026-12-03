@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+
+# Python virtual environments
+.venv/
+venv/
+
+# Python bytecode & caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local SQLite databases & ChromaDB vector store
+*.db
+*.sqlite3
+chroma_db/
+
+# Exclude all aircraft/maintenance PDF manuals except the official Instruction Manual
+*.pdf
+!AeroMind_MRO_Instruction_Manual.pdf
+
+# OS metadata
+.DS_Store
+Thumbs.db
