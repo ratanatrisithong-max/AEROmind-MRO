@@ -146,6 +146,22 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def load_default_api_key() -> tuple[str, str]:
+    """Load GEMINI_API_KEY from Streamlit Cloud secrets first, then fall back to .env / env vars."""
+    try:
+        secret_key = str(st.secrets["GEMINI_API_KEY"]).strip()
+        if secret_key:
+            return secret_key, "Streamlit Secrets"
+    except Exception:
+        pass
+
+    env_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if env_key:
+        return env_key, ".env"
+
+    return "", ""
+
+
 def calculate_mel_expiry_utc(
     repair_category: str,
     status: str,
@@ -199,7 +215,7 @@ def build_maintenance_job_card(
         f"Work Order No. : {wo_id}\n"
         f"Aircraft Type  : {aircraft_status['aircraft_model']}\n"
         f"Aircraft Reg   : {aircraft_status['registration']}\n"
-        f"System / ATA   : ATA 32 — Landing Gear\n"
+        f"System / ATA   : ATA 32 & ATA 70 — Aircraft Systems\n"
         f"Fleet TSN/CSN  : {aircraft_status['total_fh']:,.1f} FH / {int(aircraft_status['total_fc']):,} FC\n"
         f"Date / UTC Time: {timestamp_utc}\n"
         "--------------------------------------------------------------------\n"
@@ -286,7 +302,7 @@ def render_aircraft_status_banner(aircraft_status: dict[str, Any]) -> None:
             <div class="ac-metrics">
                 <span class="ac-pill">Fleet Hours: {total_fh:,.1f} FH</span>
                 <span class="ac-pill">Fleet Cycles: {total_fc:,} FC</span>
-                <span class="ac-pill">ATA 32 • Landing Gear</span>
+                <span class="ac-pill">ATA 32 &amp; ATA 70 • Aircraft Systems</span>
             </div>
         </div>
         """,
@@ -319,9 +335,9 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
         st.divider()
 
         st.subheader("API Configuration")
-        env_key = os.getenv("GEMINI_API_KEY", "").strip()
+        default_key, key_source = load_default_api_key()
         if "gemini_api_key_input" not in st.session_state:
-            st.session_state["gemini_api_key_input"] = env_key
+            st.session_state["gemini_api_key_input"] = default_key
 
         api_key = st.text_input(
             "Gemini API Key",
@@ -329,14 +345,14 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
             type="password",
             placeholder="AIza...",
             help=(
-                f"Auto-loaded from local .env if present (override anytime). "
+                f"Auto-loaded from Streamlit Secrets or local .env (override anytime). "
                 f"Uses {EMBEDDING_MODEL} & {GENERATION_MODEL} with automatic model fallback."
             ),
         )
         cleaned_key = api_key.strip()
         if cleaned_key:
-            if env_key and cleaned_key == env_key:
-                st.success("Loaded from `.env` (override allowed)", icon="✅")
+            if default_key and cleaned_key == default_key:
+                st.success(f"Loaded from {key_source} (override allowed)", icon="✅")
             else:
                 st.success("Gemini API Key active (manual override)", icon="✅")
                 if st.button("💾 Save Key to .env", width="stretch"):
@@ -350,7 +366,7 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
                     except Exception as exc:
                         st.error(f"Could not write `.env`: {exc}")
         else:
-            st.warning("Set `GEMINI_API_KEY` in `.env` or enter it above.", icon="🔑")
+            st.warning("Configure `GEMINI_API_KEY` in Streamlit Secrets, `.env`, or enter it above.", icon="🔑")
 
         st.divider()
         st.subheader("Aircraft & System Scope")
@@ -360,7 +376,7 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
             index=0,
             disabled=True,
         )
-        st.selectbox("ATA Chapter / System", options=["ATA 32 - Landing Gear"], index=0, disabled=True)
+        st.selectbox("ATA Chapter / System", options=["ATA 32 & ATA 70 • Aircraft Systems"], index=0, disabled=True)
         active_llm_model = engine.active_generation_model or GENERATION_MODEL
         active_embed_model = engine.active_embedding_model or EMBEDDING_MODEL
         st.caption(
@@ -379,6 +395,27 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
         c1.metric("AMM / FIM Chunks", amm_fim_chunks)
         c2.metric("MEL Chunks", mel_chunks)
 
+        if st.button(
+            "⚡ Load Sample A320 Data",
+            type="secondary",
+            width="stretch",
+            help="Index built-in A320 AMM/FIM & MEL sample excerpts so all Quick-Fill demos work without local PDFs.",
+        ):
+            if not cleaned_key:
+                st.error("Configure your Gemini API Key above before loading sample A320 data.")
+            else:
+                with st.spinner("Embedding built-in A320 AMM/FIM & MEL demo excerpts..."):
+                    try:
+                        demo_stats = engine.ingest_sample_demo_data(api_key=cleaned_key)
+                        st.success(
+                            f"Loaded {demo_stats['total_chunks']} demo chunks "
+                            f"({demo_stats['amm_fim_chunks']} AMM/FIM, {demo_stats['mel_chunks']} MEL) "
+                            f"via `{demo_stats['embedding_model']}`."
+                        )
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Failed to load sample A320 data: {exc}")
+
         if indexed_docs:
             with st.expander("Indexed PDFs", expanded=False):
                 for doc in indexed_docs:
@@ -391,7 +428,7 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any]) -
                 st.success("Cleared all indexed documents from ChromaDB.")
                 st.rerun()
         else:
-            st.info("No PDF manuals indexed yet. Upload AMM/FIM in Tab 1 or MEL in Tab 2.")
+            st.info("No manuals indexed yet. Click **⚡ Load Sample A320 Data** or upload PDFs in Tab 1 / Tab 2.")
 
     return cleaned_key
 

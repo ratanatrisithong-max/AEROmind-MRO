@@ -31,7 +31,7 @@ MEL_TOP_K = 15
 
 VALID_DOC_TYPES = ("AMM", "FIM", "MEL")
 
-# Airbus A320 ATA 32 domain terminology expansions for improved MMEL/AMM/FIM semantic retrieval.
+# Airbus A320 ATA 32 & ATA 70 domain terminology expansions for improved MMEL/AMM/FIM semantic retrieval.
 A320_TERMINOLOGY_EXPANSIONS: dict[str, str] = {
     "normal braking": "Green Braking System Normal Braking Hydraulic",
     "green braking": "Green Braking System Normal Braking Hydraulic",
@@ -44,7 +44,156 @@ A320_TERMINOLOGY_EXPANSIONS: dict[str, str] = {
     "brake temp": "Brake Temperature Monitoring System BTMU Brake Temp Sensor",
     "nose wheel steering": "NWS BSCU Steering Control",
     "nws": "Nose Wheel Steering NWS BSCU",
+    "tras": "Thrust Reverser Actuation System HCU Translating Cowl",
 }
+
+# Built-in realistic Airbus A320 demo excerpts for zero-PDF cold-start demos on Streamlit Cloud.
+SAMPLE_A320_DEMO_EXCERPTS: list[dict[str, Any]] = [
+    {
+        "filename": "A320_Sample_AMM_ATA70_Engine.pdf",
+        "doc_type": "AMM",
+        "page_number": 12,
+        "text": (
+            "AIRBUS A320 AMM — ATA 79-11-00 — ENGINE OIL STORAGE (PW1100G / CFM56)\n"
+            "TASK 79-11-00-200-001: ENG 1 OIL TANK LOCATION AND SERVICING ACCESS\n"
+            "1. Location: The Engine 1 oil tank is mounted on the right-hand (RH) side of the fan case "
+            "at approximately the 3 o'clock to 4 o'clock position (aft looking forward), directly behind "
+            "the right-hand fan cowl door.\n"
+            "2. Access: Open RH oil servicing access door 412AR on the right fan cowl (or open RH fan cowl "
+            "door 412AR/416BR for full tank inspection).\n"
+            "3. Capacity & Sight Glass: Usable tank capacity is 20.0 US quarts (19.0 liters). Check oil level "
+            "via the sight glass gauge between 5 and 30 minutes after engine shutdown. Maintain level between "
+            "MIN (14 qt) and MAX (20 qt) marks.\n"
+            "4. Servicing & Safety: Use approved MIL-PRF-23699 HTS turbine oil via the gravity fill cap or "
+            "pressure fill port. Ensure gravity fill cap latch is locked flush and access panel 412AR is "
+            "securely latched before engine start."
+        ),
+    },
+    {
+        "filename": "A320_Sample_FIM_ATA32_Brakes.pdf",
+        "doc_type": "FIM",
+        "page_number": 24,
+        "text": (
+            "AIRBUS A320 FIM — ATA 32-42-00 — ANTI-SKID AND NOSE WHEEL STEERING\n"
+            "TASK 32-42-00-810-801: ECAM WARNING 'BRAKES ANTI SKID/NWS FAULT'\n"
+            "1. Possible Causes: BSCU (Brake and Steering Control Unit) Channel 1 or Channel 2 fault, "
+            "wheel speed tachometer transducer open/short circuit, A/SKID & N/W STRG selector switch fault, "
+            "or loss of Green hydraulic braking servo-valve feedback.\n"
+            "2. Fault Isolation Steps:\n"
+            "   a) On MCDU, open CFDS -> LAST LEG REPORT / POST FLIGHT REPORT and record Class 1 WHEEL/BSCU "
+            "fault codes.\n"
+            "   b) Set A/SKID & N/W STRG toggle switch (panel 402VU) to OFF for 5 seconds, then back to ON "
+            "to perform a ground BSCU reset (aircraft stationary, parking brake ON).\n"
+            "   c) Run BSCU Ground Scanning / BITE test via MCDU (SYSTEM REPORT/TEST -> L/G -> BSCU).\n"
+            "   d) If tachometer fault persists, disconnect affected wheel tachometer transducer connector and "
+            "verify coil resistance is within 275 to 365 Ohms per AMM 32-42-18-710-001.\n"
+            "   e) If BSCU channel fault remains hard-latched, replace BSCU (FIN 10GG) per AMM 32-42-34-000-001 "
+            "and complete Operational Test AMM 32-42-00-710-001."
+        ),
+    },
+    {
+        "filename": "A320_Sample_FIM_ATA78_Reverser.pdf",
+        "doc_type": "FIM",
+        "page_number": 18,
+        "text": (
+            "AIRBUS A320 FIM — ATA 78-31-00 — THRUST REVERSER ACTUATION SYSTEM (TRAS)\n"
+            "TASK 78-31-00-810-804: ECAM 'ENG 1(2) REV FAULT' / TRAS FAULT ISOLATION\n"
+            "1. System Overview: The Thrust Reverser Actuation System (TRAS) uses Hydraulic Control Unit (HCU) "
+            "isolation and directional control valves commanded by FADEC/EEC via EIU discrete signals.\n"
+            "2. Fault Isolation Steps:\n"
+            "   a) Pull CFDS -> SYSTEM REPORT/TEST -> ENG -> FADEC -> CLASS 1 FAULTS to identify specific "
+            "TRAS fault (HCU Isolation Valve, Lock Actuator, LVDT position sensor, or Translating Cowl Switch).\n"
+            "   b) Verify thrust reverser stow/lock microswitches and translating cowl mechanical alignment "
+            "visually (ensure zero gap at cowl trailing edge).\n"
+            "   c) Check HCU electrical harness connectors for moisture ingress or bent pins.\n"
+            "   d) Before any hands-on actuator work, deactivate and mechanically lock out the thrust reverser "
+            "per AMM 78-31-00-040-001 (install lockout pins and placard cockpit).\n"
+            "   e) After rectification, perform Thrust Reverser Operational Test per AMM 78-31-00-710-001."
+        ),
+    },
+    {
+        "filename": "A320_Sample_MMEL_ATA32.pdf",
+        "doc_type": "MEL",
+        "page_number": 3,
+        "text": (
+            "AIRBUS A320 MMEL — ATA 32 LANDING GEAR — BRAKING SYSTEMS\n"
+            "MEL ITEM 32-42-01A: Green Braking System (Normal Braking System)\n"
+            "Repair Interval Category: B (3 consecutive calendar days, excluding day of discovery).\n"
+            "Number Installed: 1 | Number Required for Dispatch: 0 (Conditional).\n"
+            "Remarks / Exceptions:\n"
+            "- May be inoperative ONLY for DRY RUNWAY operations (GO-IF on Dry Runway).\n"
+            "- DISPATCH PROHIBITED (NO-GO) on Wet or Contaminated Runways, or during Night / Low Visibility "
+            "CAT II/III autoland approaches.\n"
+            "- (M) Maintenance Procedures: Deactivate Green Normal Braking servo-valve circuit, verify Yellow "
+            "Alternate Braking System and Parking Brake Accumulator pressure in green band (3,000 PSI) per "
+            "AMM 32-42-00-040-001, and install inoperative placard on center pedestal.\n"
+            "- (O) Operational Procedures: Dispatch on Dry Runway only. Apply Alternate Braking landing distance "
+            "factor (1.75x unfactored dry runway landing distance). Limit alternate brake pedal application to "
+            "1,000 PSI maximum to prevent wheel lockup."
+        ),
+    },
+    {
+        "filename": "A320_Sample_MMEL_ATA32.pdf",
+        "doc_type": "MEL",
+        "page_number": 4,
+        "text": (
+            "AIRBUS A320 MMEL — ATA 32 LANDING GEAR — BRAKING SYSTEMS\n"
+            "MEL ITEM 32-43-01A: Yellow Braking System (Alternate Braking System)\n"
+            "Repair Interval Category: C (10 consecutive calendar days, excluding day of discovery).\n"
+            "Number Installed: 1 | Number Required for Dispatch: 0 (Conditional).\n"
+            "Remarks / Exceptions:\n"
+            "- May be inoperative provided the Green Normal Braking System and Anti-Skid System are fully "
+            "operative (GO-IF on Dry Runway and Wet/Contaminated Runway if crosswind <= 15 kt; NO-GO if "
+            "Green Braking System is also degraded).\n"
+            "- (M) Maintenance Procedures: Inspect Yellow hydraulic brake manifold and accumulator for external "
+            "leaks, verify Green Normal Braking operational test satisfactory per AMM 32-42-00-710-001, and "
+            "verify Parking Brake accumulator holds pressure.\n"
+            "- (O) Operational Procedures: Verify Green Normal Braking active prior to taxi. Brief crew that "
+            "Alternate Braking is unavailable; restrict operations on wet/contaminated runways to max 15 kt crosswind."
+        ),
+    },
+    {
+        "filename": "A320_Sample_MMEL_ATA32.pdf",
+        "doc_type": "MEL",
+        "page_number": 5,
+        "text": (
+            "AIRBUS A320 MMEL — ATA 32 LANDING GEAR — BRAKE & STEERING CONTROL\n"
+            "MEL ITEM 32-42-02A: BSCU Channel (Brake and Steering Control Unit — Anti-Skid / NWS)\n"
+            "Repair Interval Category: C (10 consecutive calendar days, excluding day of discovery).\n"
+            "Number Installed: 2 Channels | Number Required for Dispatch: 1 Channel.\n"
+            "Remarks / Exceptions:\n"
+            "- One (1) BSCU channel may be inoperative provided the remaining BSCU channel operates normally "
+            "(GO-IF across Dry, Wet/Contaminated, and Night/Low Visibility conditions when 1 channel is healthy).\n"
+            "- Both BSCU channels inoperative: DISPATCH PROHIBITED (NO-GO) due to total loss of Anti-Skid and "
+            "Nose Wheel Steering.\n"
+            "- (M) Maintenance Procedures: Perform CFDS BSCU BITE test (SYSTEM REPORT/TEST -> L/G -> BSCU) per "
+            "AMM 32-42-00-740-001 to verify the remaining channel has zero active Class 1 faults.\n"
+            "- (O) Operational Procedures: Confirm Anti-Skid and Nose Wheel Steering normal during initial taxi. "
+            "Monitor ECAM WHEEL page during takeoff and landing roll; avoid autoland if single-channel redundancy "
+            "conflicts with operator CAT III minimums."
+        ),
+    },
+    {
+        "filename": "A320_Sample_MMEL_ATA32.pdf",
+        "doc_type": "MEL",
+        "page_number": 6,
+        "text": (
+            "AIRBUS A320 MMEL — ATA 32 LANDING GEAR — BRAKE TEMPERATURE MONITORING\n"
+            "MEL ITEM 32-47-01A: Brake Temperature Monitoring System (BTMU / Brake Temp Sensor)\n"
+            "Repair Interval Category: C (10 consecutive calendar days, excluding day of discovery).\n"
+            "Number Installed: 4 Wheel Sensors / 1 BTMU | Number Required for Dispatch: 0 (Conditional).\n"
+            "Remarks / Exceptions:\n"
+            "- One or more Brake Temperature indications (or BTMU) may be inoperative (GO-IF on Dry, Wet, "
+            "and Night/Low Visibility operations) provided turnaround cooling intervals are strictly observed.\n"
+            "- (M) Maintenance Procedures: Visually inspect affected main wheel brake assembly, wear indicator "
+            "pins, and hydraulic lines for overheating or fluid leakage prior to each departure per AMM "
+            "32-47-00-210-001.\n"
+            "- (O) Operational Procedures: Observe a minimum 30-minute brake cooling period before takeoff "
+            "following heavy braking or any rejected takeoff. Operate brake cooling fans (if installed) "
+            "for at least 15 minutes after landing."
+        ),
+    },
+]
 
 REPAIR_CATEGORY_LIMITS: dict[str, str] = {
     "A": "Category A — Repair within the specific time interval stated in the MEL Remarks/Exceptions column.",
@@ -513,6 +662,68 @@ class AeroMindRAGEngine:
             "embedding_model": self.active_embedding_model,
         }
 
+    def ingest_sample_demo_data(self, api_key: str) -> dict[str, Any]:
+        """Index built-in realistic Airbus A320 AMM/FIM & MEL sample excerpts for instant demos."""
+        ids: list[str] = []
+        documents: list[str] = []
+        metadatas: list[dict[str, Any]] = []
+        seen_files: set[tuple[str, str]] = set()
+
+        for entry in SAMPLE_A320_DEMO_EXCERPTS:
+            filename = str(entry["filename"])
+            doc_type = str(entry["doc_type"]).upper()
+            page_num = int(entry["page_number"])
+            text = str(entry["text"]).strip()
+            seen_files.add((filename, doc_type))
+
+            page_chunks = self.chunk_text(text, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+            for chunk_idx, chunk_str in enumerate(page_chunks):
+                ids.append(self._make_chunk_id(filename, doc_type, page_num, chunk_idx))
+                documents.append(chunk_str)
+                metadatas.append(
+                    {
+                        "filename": filename,
+                        "doc_type": doc_type,
+                        "page_number": page_num,
+                        "chunk_index": chunk_idx,
+                    }
+                )
+
+        for filename, doc_type in seen_files:
+            self.delete_document(filename=filename, doc_type=doc_type)
+
+        embeddings = self._embed_texts(
+            api_key=api_key,
+            texts=documents,
+            task_type="RETRIEVAL_DOCUMENT",
+            batch_size=EMBEDDING_BATCH_SIZE,
+        )
+
+        try:
+            self._collection.upsert(
+                ids=ids,
+                documents=documents,
+                embeddings=embeddings,
+                metadatas=metadatas,
+            )
+        except Exception as exc:
+            if "dimension" in str(exc).lower():
+                raise RuntimeError(
+                    "Embedding dimension mismatch with existing ChromaDB vectors. "
+                    "Click 'Clear Vector Store' in the sidebar and try loading sample data again."
+                ) from exc
+            raise
+
+        amm_fim_count = sum(1 for m in metadatas if m["doc_type"] in ("AMM", "FIM"))
+        mel_count = sum(1 for m in metadatas if m["doc_type"] == "MEL")
+        return {
+            "files_loaded": len(seen_files),
+            "amm_fim_chunks": amm_fim_count,
+            "mel_chunks": mel_count,
+            "total_chunks": len(documents),
+            "embedding_model": self.active_embedding_model,
+        }
+
     def list_indexed_documents(self, doc_types: list[str] | None = None) -> list[dict[str, Any]]:
         """Summarize documents currently stored in ChromaDB."""
         where_filter: dict[str, Any] | None = None
@@ -705,7 +916,7 @@ class AeroMindRAGEngine:
         context_text = self._format_context_blocks(chunks)
 
         system_instruction = (
-            "You are AeroMind MRO, a senior Airbus A320 ATA 32 (Landing Gear) Maintenance Troubleshooting Assistant.\n"
+            "You are AeroMind MRO, a senior Airbus A320 (ATA 32 & ATA 70 — Aircraft Systems) Maintenance Troubleshooting Assistant.\n"
             "STRICT SAFETY AND GROUNDING RULES:\n"
             "1. Answer ONLY using facts explicitly stated in the provided AMM/FIM source excerpts.\n"
             "2. NEVER use outside aviation knowledge, assumptions, or unverified procedures. Do NOT invent "
@@ -722,7 +933,7 @@ class AeroMindRAGEngine:
 
         user_prompt = (
             f"Aircraft: Airbus A320\n"
-            f"System: ATA 32 - Landing Gear\n"
+            f"System: ATA 32 & ATA 70 - Aircraft Systems\n"
             f"Engineer Query / ECAM Warning:\n{query}\n\n"
             f"RETRIEVED MANUAL EXCERPTS:\n{context_text}"
         )
