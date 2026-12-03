@@ -146,9 +146,18 @@ MEL_CATEGORY_DAYS: dict[str, int] = {
 
 
 @st.cache_resource
-def get_rag_engine() -> AeroMindRAGEngine:
+def get_rag_engine(_cache_version: int = 2) -> AeroMindRAGEngine:
     """Initialize a singleton local ChromaDB + Gemini RAG engine."""
     return AeroMindRAGEngine()
+
+
+def get_fresh_rag_engine() -> AeroMindRAGEngine:
+    """Return cached RAG engine, clearing stale cached resources if methods are missing."""
+    engine = get_rag_engine()
+    if not hasattr(engine, "ingest_sample_demo_data"):
+        st.cache_resource.clear()
+        engine = get_rag_engine()
+    return engine
 
 
 def _utc_now() -> datetime:
@@ -382,6 +391,9 @@ def render_sidebar(engine: AeroMindRAGEngine, aircraft_status: dict[str, Any], a
             if not api_key:
                 st.error("🔴 AI Engine: Key missing in server config. Set `GEMINI_API_KEY` in Streamlit Secrets or `.env`.")
             else:
+                if not hasattr(engine, "ingest_sample_demo_data"):
+                    st.cache_resource.clear()
+                    engine = get_rag_engine()
                 with st.spinner("Embedding built-in A320 AMM/FIM & MEL demo excerpts..."):
                     try:
                         demo_stats = engine.ingest_sample_demo_data(api_key=api_key)
@@ -1146,7 +1158,7 @@ def render_tab_llp_tracker() -> None:
 def main() -> None:
     database.init_db()
     aircraft_status = database.get_aircraft_status()
-    engine = get_rag_engine()
+    engine = get_fresh_rag_engine()
     api_key = load_server_api_key()
 
     render_safety_banner()

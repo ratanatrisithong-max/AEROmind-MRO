@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import time
 from collections.abc import Callable
@@ -662,8 +663,9 @@ class AeroMindRAGEngine:
             "embedding_model": self.active_embedding_model,
         }
 
-    def ingest_sample_demo_data(self, api_key: str) -> dict[str, Any]:
-        """Index built-in realistic Airbus A320 AMM/FIM & MEL sample excerpts for instant demos."""
+    def ingest_sample_demo_data(self, api_key: str | None = None) -> dict[str, Any]:
+        """Index built-in realistic Airbus A320 ATA 32 & ATA 70 AMM/FIM & MEL sample excerpts."""
+        resolved_key = (api_key or os.getenv("GEMINI_API_KEY", "")).strip()
         ids: list[str] = []
         documents: list[str] = []
         metadatas: list[dict[str, Any]] = []
@@ -693,7 +695,7 @@ class AeroMindRAGEngine:
             self.delete_document(filename=filename, doc_type=doc_type)
 
         embeddings = self._embed_texts(
-            api_key=api_key,
+            api_key=resolved_key,
             texts=documents,
             task_type="RETRIEVAL_DOCUMENT",
             batch_size=EMBEDDING_BATCH_SIZE,
